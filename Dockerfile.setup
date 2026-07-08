@@ -1,0 +1,40 @@
+# ==========================================
+# Build Stage
+# ==========================================
+FROM python:3.11-slim AS builder
+
+WORKDIR /opt/app
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+COPY requirements.txt .
+
+RUN uv venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+RUN uv pip install --no-cache -r requirements.txt
+
+# ==========================================
+# Run Stage
+# ==========================================
+FROM python:3.11-slim AS runner
+
+WORKDIR /app
+
+# Create appuser for security (non-root execution)
+RUN useradd --create-home --shell /bin/bash appuser
+
+# Copy virtual environment
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Copy source code and setup files
+COPY app/ /app/app/
+COPY setup_db.py /app/
+
+RUN mkdir -p /app/data && \
+    chown -R appuser:appuser /app
+
+USER appuser
+
+ENV PYTHONUNBUFFERED=1
+
+CMD ["python", "setup_db.py"]

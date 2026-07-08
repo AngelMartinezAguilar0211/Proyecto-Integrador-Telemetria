@@ -1,0 +1,32 @@
+version: '3.8'
+
+services:
+  setup:
+    build:
+      context: .
+      dockerfile: Dockerfile.setup
+    environment:
+      - SQLITE_DB_PATH=/app/data/sessions.db
+      - DUCKDB_DB_PATH=/app/data/telemetry.db
+      - SESSIONS_PARQUET_PATH=/source_data/sesiones.parquet
+      - TELEMETRY_PARQUET_PATH=/source_data/eventos_calidad.parquet
+    volumes:
+      - ./data:/app/data
+      - ./source_data:/source_data:ro
+
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      - SQLITE_DB_PATH=/app/data/sessions.db
+      - DUCKDB_DB_PATH=/app/data/telemetry.db
+      - TEMP_DIR=/app/data/temp
+    volumes:
+      - ./data:/app/data
+    depends_on:
+      setup:
+        condition: service_completed_successfully
